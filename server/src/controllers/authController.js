@@ -5,6 +5,7 @@ import { AppError } from '../utils/AppError.js';
 import {
   AUTH_COOKIE_NAME,
   clearAuthCookies,
+  ensureCsrfCookie,
   setAuthCookies,
   signAuthToken,
   verifyAuthToken,
@@ -33,11 +34,12 @@ export async function register(req, res, next) {
     });
 
     const { token } = signAuthToken(user._id);
-    setAuthCookies(res, token);
+    const csrfToken = setAuthCookies(res, token);
 
     return res.status(201).json({
       success: true,
       user: user.toJSON(),
+      csrfToken,
     });
   } catch (error) {
     return next(error);
@@ -59,11 +61,12 @@ export async function login(req, res, next) {
     }
 
     const { token } = signAuthToken(user._id);
-    setAuthCookies(res, token);
+    const csrfToken = setAuthCookies(res, token);
 
     return res.status(200).json({
       success: true,
       user: user.toJSON(),
+      csrfToken,
     });
   } catch (error) {
     return next(error);
@@ -105,8 +108,10 @@ export async function logout(req, res, next) {
 }
 
 export async function getMe(req, res) {
+  const csrfToken = ensureCsrfCookie(req, res);
   return res.status(200).json({
     success: true,
     user: req.user.toJSON(),
+    csrfToken,
   });
 }

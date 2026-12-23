@@ -2,6 +2,10 @@ import axios from 'axios';
 
 const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
+// In-memory CSRF token fallback for cross-origin deployments (e.g. Vercel -> Render)
+// where document.cookie cannot read cookies set on the API domain.
+let inMemoryCsrfToken = '';
+
 function getCookie(name) {
   if (typeof document === 'undefined') return '';
   const match = document.cookie.match(new RegExp(`(^| )${name}=([^;]+)`));
@@ -20,12 +24,23 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   const method = (config.method || 'get').toUpperCase();
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    const csrfToken = getCookie('ecotrack_csrf');
+    const csrfToken = getCookie('ecotrack_csrf') || inMemoryCsrfToken;
     if (csrfToken) {
       config.headers['X-CSRF-Token'] = csrfToken;
     }
   }
   return config;
+});
+
+api.interceptors.response.use((response) => {
+  if (response?.data?.csrfToken) {
+    inMemoryCsrfToken = response.data.csrfToken;
+  }
+  const url = response?.config?.url || '';
+  if (url.includes('/auth/logout')) {
+    inMemoryCsrfToken = '';
+  }
+  return response;
 });
 
 export async function fetchHealthStatus() {

@@ -47,6 +47,8 @@ export function verifyAuthToken(token) {
 
 /**
  * Set HttpOnly auth cookie and matching double-submit CSRF cookie.
+ * Returns the generated csrfToken so cross-origin SPAs (e.g. Vercel -> Render)
+ * can send it in the X-CSRF-Token header without needing cross-domain document.cookie access.
  */
 export function setAuthCookies(res, token) {
   const csrfToken = crypto.randomBytes(24).toString('hex');
@@ -60,6 +62,24 @@ export function setAuthCookies(res, token) {
     ...getCookieOptions(false),
     maxAge: SEVEN_DAYS_MS,
   });
+
+  return csrfToken;
+}
+
+/**
+ * Return the existing CSRF cookie token, or issue a new one if missing.
+ */
+export function ensureCsrfCookie(req, res) {
+  const existing = req.cookies?.[CSRF_COOKIE_NAME];
+  if (existing) {
+    return existing;
+  }
+  const csrfToken = crypto.randomBytes(24).toString('hex');
+  res.cookie(CSRF_COOKIE_NAME, csrfToken, {
+    ...getCookieOptions(false),
+    maxAge: SEVEN_DAYS_MS,
+  });
+  return csrfToken;
 }
 
 /**
