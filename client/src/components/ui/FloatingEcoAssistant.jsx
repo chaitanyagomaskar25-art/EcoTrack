@@ -77,10 +77,23 @@ export default function FloatingEcoAssistant() {
     setSending(true);
 
     try {
-      const data = await sendAiChatMessage({
-        chatId: chatId || undefined,
-        message: trimmed,
-      });
+      let data;
+      try {
+        data = await sendAiChatMessage({
+          chatId: chatId || undefined,
+          message: trimmed,
+        });
+      } catch (firstErr) {
+        // Recover cleanly if the stored chatId was deleted elsewhere (e.g. from /app/coach)
+        if (chatId && firstErr.response?.status === 404) {
+          setChatId(null);
+          data = await sendAiChatMessage({
+            message: trimmed,
+          });
+        } else {
+          throw firstErr;
+        }
+      }
 
       if (data.chat?.id) {
         setChatId(data.chat.id);
